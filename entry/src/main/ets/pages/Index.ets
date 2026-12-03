@@ -1,4 +1,4 @@
-import { ArcDirection, ArcDotIndicator, ArcSwiper } from '@kit.ArkUI';
+import { ArcDirection, ArcDotIndicator, ArcSwiper, LengthMetrics } from '@kit.ArkUI';
 import { Context } from '@kit.AbilityKit';
 import { DesignTokens } from '../util/DesignTokens';
 import { DEBUG_LAYOUT, debugRootSize, dimens } from '../util/Dimens';
@@ -424,6 +424,30 @@ struct Index {
           // para que los puntos del indicador no tapen el contenido.
           // Único receptor de la corona en la pantalla principal: desplaza la lista de la página visible.
           Stack() {
+            // v1.0.2: receptor de la corona. Un contenedor cuyo único hijo es focusable(false) no puede
+            // tener el foco (no tiene hijos enfocables), así que la corona no llegaba a ninguna parte.
+            // Este nodo hoja, invisible y sin toques, sí puede: recibe el foco al abrir la app y tras cada
+            // cambio de página, y reenvía la corona a la lista de la página visible.
+            Button()
+              .id(CROWN_HOST_ID)
+              .width(dimens.u(1))
+              .height(dimens.u(1))
+              .opacity(0)
+              .hitTestBehavior(HitTestMode.None)
+              .focusable(true)
+              .defaultFocus(true)
+              .focusOnTouch(true)
+              .focusBox({ strokeWidth: LengthMetrics.vp(0) })
+              .onAppear((): void => {
+                this.focusSwiper('inicio');
+              })
+              .onDigitalCrown((event: CrownEvent): void => {
+                event.stopPropagation();
+                if (event.action !== CrownAction.UPDATE || this.alertState !== AlertState.None || this.dialogVisible) {
+                  return;
+                }
+                crownNav.scrollPage(this.activePage, event.degree);
+              })
             ArcSwiper() {
               this.monitorPage()
               this.sensorsPage()
@@ -459,16 +483,7 @@ struct Index {
           }
           .width('100%')
           .height('100%')
-          .id(CROWN_HOST_ID)
           .focusable(true)
-          .defaultFocus(true)
-          .onDigitalCrown((event: CrownEvent): void => {
-            event.stopPropagation();
-            if (event.action !== CrownAction.UPDATE || this.alertState !== AlertState.None || this.dialogVisible) {
-              return;
-            }
-            crownNav.scrollPage(this.activePage, event.degree);
-          })
         }
         .width('100%')
         .height('100%')

@@ -1,3 +1,4 @@
+import { crownNav } from '../util/CrownNav';
 import { ExtraPageHeader } from '../components/ExtraPageHeader';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { extraDemoState } from '../state/AppStore';
@@ -29,6 +30,29 @@ const MEDICAL_ROWS: MedicalRow[] = [
 
 @ComponentV2
 export struct MedicalPage {
+  /** Página 3 del ArcSwiper: la corona (recibida por Index) la desplaza; al salir vuelve arriba. */
+  private readonly scroller: Scroller = new Scroller();
+  private unsubscribePage: () => void = (): void => {};
+  private unregisterScroller: () => void = (): void => {};
+
+  aboutToAppear(): void {
+    this.unregisterScroller = crownNav.registerScroller(3, this.scroller);
+    this.unsubscribePage = crownNav.onPageChanged((index: number): void => {
+      if (index !== 3) {
+        try {
+          this.scroller.scrollTo({ xOffset: 0, yOffset: 0, animation: false });
+        } catch (err) {
+          // Scroll aún no montado: nada que desplazar.
+        }
+      }
+    });
+  }
+
+  aboutToDisappear(): void {
+    this.unsubscribePage();
+    this.unregisterScroller();
+  }
+
   @Builder
   medicalHeader() {
     ExtraPageHeader({
@@ -114,7 +138,7 @@ export struct MedicalPage {
 
   @Builder
   medicalBody() {
-    Scroll() {
+    Scroll(this.scroller) {
       Column() {
         if (extraDemoState.medicalSample) {
           Column({ space: dimens.cqw(1.8) }) {

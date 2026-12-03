@@ -23,8 +23,9 @@ class PageScroller {
  * Coordinación de las páginas del ArcSwiper (sin UI).
  * - Index avisa cada cambio de página; las páginas con lista vuelven su Scroller al inicio.
  * - El ArcSwiper es focusable(false) (ni él ni sus páginas pueden recibir el foco, por tanto tampoco la
- *   corona). La corona la recibe el contenedor de Index y la reenvía aquí: se desplaza la lista de la
- *   página visible, si tiene. La corona NUNCA cambia de página.
+ *   corona). La corona la recibe un nodo hoja enfocable de Index (crownHost) y la reenvía aquí: se
+ *   desplaza la lista de la página visible (Sensores 1, Ficha médica 3, Contactos 4, Ajustes 5).
+ *   La corona NUNCA cambia de página.
  */
 class CrownNav {
   private listeners: PageChangedListener[] = [];
