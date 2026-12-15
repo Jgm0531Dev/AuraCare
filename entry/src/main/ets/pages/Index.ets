@@ -1,4 +1,4 @@
-import { ArcDirection, ArcDotIndicator, ArcSwiper, LengthMetrics } from '@kit.ArkUI';
+import { ArcDirection, ArcDotIndicator, ArcSwiper } from '@kit.ArkUI';
 import { Context } from '@kit.AbilityKit';
 import { DesignTokens } from '../util/DesignTokens';
 import { DEBUG_LAYOUT, debugRootSize, dimens } from '../util/Dimens';
@@ -22,9 +22,20 @@ import { crownNav, NAV_TRACE } from '../util/CrownNav';
 import { AlertConfirmDialog } from '../components/AlertConfirmDialog';
 
 const MAIN_SWIPER_ID: string = 'mainSwiper';
-/** Contenedor que envuelve al ArcSwiper: único receptor de la corona en la pantalla principal. */
-const CROWN_HOST_ID: string = 'crownHost';
 
+/**
+ * Barrera de la corona entre cada página y el ArcSwiper (v1.0.3): el desplazable enfocado de la página
+ * gira de forma nativa; lo que suba de él (p. ej., en su borde) se corta aquí, así la corona nunca cambia
+ * de página.
+ */
+@Extend(Column)
+function crownBarrier() {
+  .width('100%')
+  .height('100%')
+  .onDigitalCrown((event: CrownEvent): void => {
+    event.stopPropagation();
+  })
+}
 
 @Entry
 @ComponentV2
@@ -34,7 +45,7 @@ struct Index {
   @Local debugScale: number = dimens.scale;
   @Local debugRoot: string = debugRootSize(dimens.rootWidthVp, dimens.rootHeightVp);
   private indicator: ArcDotIndicator = new ArcDotIndicator();
-  /** Momento del último cambio de página (toque o corona) y si lo provocó la corona. */
+  /** Momento del último cambio de página (solo trazas). */
   private lastPageChangeAt: number = 0;
   // Espejos locales: Index no re-renderiza con lecturas directas de appStore (comprobado en
   // previewer.log: disableSwipe y las capas de alerta no reaccionaban). Los alimenta EmergencyService.
@@ -91,8 +102,8 @@ struct Index {
   }
 
   /**
-   * Cambio de página por cualquier método (toque o corona nativa del ArcSwiper): las listas de otras
-   * páginas vuelven arriba y el foco sale de cualquier Scroll para que la corona llegue al swiper.
+   * Cambio de página (toque, indicador o botón): las listas de otras páginas vuelven arriba y el foco pasa
+   * al desplazable de la página visible, que es el que mueve la corona.
    */
   private onPageChanged(from: number, to: number): void {
     const now: number = Date.now();
@@ -105,21 +116,11 @@ struct Index {
   }
 
   /**
-   * Foco coherente tras cada cambio de página o al cerrar alerta/diálogo/ruta: se limpia el foco (p. ej.,
-   * el de una lista de otra página) y se da al contenedor de la página visible. Siguiente frame.
+   * Foco al desplazable de la página visible tras cada cambio de página o al volver de una ruta (alerta,
+   * diálogo, Añadir contacto, panel demo): onAppear no se repite en páginas ya construidas.
    */
   private focusSwiper(reason: string): void {
-    // El foco va al contenedor que envuelve al swiper (el swiper es focusable(false) y no puede tenerlo).
-    setTimeout((): void => {
-      try {
-        this.getUIContext().getFocusController().requestFocus(CROWN_HOST_ID);
-        if (NAV_TRACE) {
-          Logger.info('Index', `[nav] foco -> ${CROWN_HOST_ID} (${reason})`);
-        }
-      } catch (err) {
-        Logger.error('Index', `requestFocus contenedor falló (${reason})`, err as Object);
-      }
-    }, 0);
+    crownNav.focusPage(this.getUIContext(), this.activePage, reason);
   }
 
   private traceRoute(action: string): void {
@@ -163,6 +164,20 @@ struct Index {
       .itemColor($r('app.color.gray_636366'))
       .selectedItemColor($r('app.color.text_primary'));
     this.syncNavDepth('aboutToAppear');
+    // Foco de la corona al volver a la pantalla principal desde cualquier ruta (Añadir contacto, alerta,
+    // diálogo, panel demo), también con el gesto atrás del sistema.
+    this.pathStack.setInterception({
+      didShow: (_from: NavDestinationContext | NavBar, to: NavDestinationContext | NavBar): void => {
+        if (typeof to === 'string') {
+          this.focusSwiper('didShow navBar');
+        }
+      }
+    });
+  }
+
+  onPageShow(): void {
+    // Vuelta desde segundo plano: el desplazable de la página visible recupera el foco.
+    this.focusSwiper('onPageShow');
   }
 
   /** Mantiene el espejo de profundidad y registra el overlay bajo DEBUG_LAYOUT. */
@@ -422,48 +437,28 @@ struct Index {
         Navigation(this.pathStack) {
           // El margen derecho del 9% se aplica en cada página (dimens.safeRight())
           // para que los puntos del indicador no tapen el contenido.
-          // Único receptor de la corona en la pantalla principal: desplaza la lista de la página visible.
           Stack() {
-            // v1.0.2: receptor de la corona. Un contenedor cuyo único hijo es focusable(false) no puede
-            // tener el foco (no tiene hijos enfocables), así que la corona no llegaba a ninguna parte.
-            // Este nodo hoja, invisible y sin toques, sí puede: recibe el foco al abrir la app y tras cada
-            // cambio de página, y reenvía la corona a la lista de la página visible.
-            Button()
-              .id(CROWN_HOST_ID)
-              .width(dimens.u(1))
-              .height(dimens.u(1))
-              .opacity(0)
-              .hitTestBehavior(HitTestMode.None)
-              .focusable(true)
-              .defaultFocus(true)
-              .focusOnTouch(true)
-              .focusBox({ strokeWidth: LengthMetrics.vp(0) })
-              .onAppear((): void => {
-                this.focusSwiper('inicio');
-              })
-              .onDigitalCrown((event: CrownEvent): void => {
-                event.stopPropagation();
-                if (event.action !== CrownAction.UPDATE || this.alertState !== AlertState.None || this.dialogVisible) {
-                  return;
-                }
-                crownNav.scrollPage(this.activePage, event.degree);
-              })
+            // v1.0.3: sin receptor propio. La corona la recibe el desplazable enfocado de la página visible
+            // (ids en CROWN_PAGE_IDS) y cada página va dentro de crownBarrier: la corona no cambia de página.
             ArcSwiper() {
-              this.monitorPage()
-              this.sensorsPage()
-              this.rangePage()
-              this.medicalPage()
-              this.contactsPage()
-              this.settingsPage()
+              Column() { this.monitorPage() }.crownBarrier()
+              Column() { this.sensorsPage() }.crownBarrier()
+              Column() { this.rangePage() }.crownBarrier()
+              Column() { this.medicalPage() }.crownBarrier()
+              Column() { this.contactsPage() }.crownBarrier()
+              Column() { this.settingsPage() }.crownBarrier()
             }
             .width('100%')
             .height('100%')
             .vertical(true)
             .id(MAIN_SWIPER_ID)
-            // Plan B (v1.0.1): la corona NO cambia de página. focusable(false) en el swiper: según el SDK 24
-            // (requestFocus, error 150002 "unfocusable ancestor"), ni él ni sus páginas pueden tener el foco,
-            // y la corona solo se entrega al componente con foco. Navegación: toque e indicador.
-            .focusable(false)
+            // focusable(true): con false (v1.0.2) ninguna página podía tener el foco (requestFocus, error
+            // 150002 "unfocusable ancestor") y la corona no desplazaba nada. Si el foco quedara en el propio
+            // swiper, su corona se corta aquí: nunca cambia de página.
+            .focusable(true)
+            .onDigitalCrown((event: CrownEvent): void => {
+              event.stopPropagation();
+            })
             .disableSwipe(this.alertState !== AlertState.None || this.dialogVisible)
             .indicator(this.indicator)
             .index(this.activePage)
@@ -476,6 +471,10 @@ struct Index {
               if (NAV_TRACE) {
                 Logger.info('Index', `[nav] animación ${index} -> ${targetIndex}`);
               }
+            })
+            .onAnimationEnd((index: number): void => {
+              // Refuerzo: al terminar la animación, el foco queda en la página que se ve.
+              crownNav.focusPage(this.getUIContext(), index, `onAnimationEnd ${index}`);
             })
             .onAreaChange((_oldValue: Area, newValue: Area) => {
               dimens.logArea('Index', 'ArcSwiper', newValue);

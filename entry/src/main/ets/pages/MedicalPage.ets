@@ -1,4 +1,4 @@
-import { crownNav } from '../util/CrownNav';
+import { CROWN_PAGE_IDS, crownNav } from '../util/CrownNav';
 import { ExtraPageHeader } from '../components/ExtraPageHeader';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { extraDemoState } from '../state/AppStore';
@@ -30,13 +30,11 @@ const MEDICAL_ROWS: MedicalRow[] = [
 
 @ComponentV2
 export struct MedicalPage {
-  /** Página 3 del ArcSwiper: la corona (recibida por Index) la desplaza; al salir vuelve arriba. */
+  /** Página 3 del ArcSwiper: la corona desplaza su Scroll (con foco); al salir vuelve arriba. */
   private readonly scroller: Scroller = new Scroller();
   private unsubscribePage: () => void = (): void => {};
-  private unregisterScroller: () => void = (): void => {};
 
   aboutToAppear(): void {
-    this.unregisterScroller = crownNav.registerScroller(3, this.scroller);
     this.unsubscribePage = crownNav.onPageChanged((index: number): void => {
       if (index !== 3) {
         try {
@@ -50,7 +48,6 @@ export struct MedicalPage {
 
   aboutToDisappear(): void {
     this.unsubscribePage();
-    this.unregisterScroller();
   }
 
   @Builder
@@ -162,6 +159,15 @@ export struct MedicalPage {
     .nestedScroll({
       scrollForward: NestedScrollMode.SELF_FIRST,
       scrollBackward: NestedScrollMode.SELF_FIRST
+    })
+    // v1.0.3, patrón de corona indicado por Huawei: el desplazable enfocado gira con la corona de forma nativa.
+    .enabled(true)
+    .focusable(true)
+    .defaultFocus(true)
+    .focusOnTouch(true)
+    .id(CROWN_PAGE_IDS[3])
+    .onAppear((): void => {
+      crownNav.focusIfActive(this.getUIContext(), 3, 'onAppear ficha');
     })
   }
 

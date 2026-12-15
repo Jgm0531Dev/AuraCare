@@ -1,3 +1,4 @@
+import { CROWN_PAGE_IDS, crownNav } from '../util/CrownNav';
 import { ExtraPageHeader } from '../components/ExtraPageHeader';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { appStore } from '../state/AppStore';
@@ -176,54 +177,70 @@ export struct RangePage {
 
   @Builder
   rangeBody() {
-    // Presupuesto (base, cuerpo 296): héroe 46 + 8 + barra 70 + 8 + 3 x 30 + 2 x 6 = 234.
-    Column({ space: dimens.u(8) }) {
-      Text(this.isFirstUse() ? $r('app.string.extra_range_general_compact') :
-        $r('app.string.range_personal_compact', appStore.rangeMin, appStore.rangeMax))
-        .fontSize(dimens.u(HERO_BASE))
-        .maxFontSize(dimens.u(HERO_BASE))
-        .minFontSize(dimens.u(DesignTokens.fsBody))
-        .fontColor($r('app.color.text_primary'))
-        .fontWeight(FontWeight.Bold)
-        .maxLines(1)
-        .width('100%')
-        .textAlign(TextAlign.Center)
+    // v1.0.3: Scroll solo para la corona (patrón indicado por Huawei). El contenido cabe (234 de 296 base),
+    // así que no se mueve, pero la corona tiene un destino en esta página y no desplaza otra que no se ve.
+    Scroll() {
+      // Presupuesto (base, cuerpo 296): héroe 46 + 8 + barra 70 + 8 + 3 x 30 + 2 x 6 = 234.
+      Column({ space: dimens.u(8) }) {
+        Text(this.isFirstUse() ? $r('app.string.extra_range_general_compact') :
+          $r('app.string.range_personal_compact', appStore.rangeMin, appStore.rangeMax))
+          .fontSize(dimens.u(HERO_BASE))
+          .maxFontSize(dimens.u(HERO_BASE))
+          .minFontSize(dimens.u(DesignTokens.fsBody))
+          .fontColor($r('app.color.text_primary'))
+          .fontWeight(FontWeight.Bold)
+          .maxLines(1)
+          .width('100%')
+          .textAlign(TextAlign.Center)
 
-      this.curvedBar()
+        this.curvedBar()
 
-      Column({ space: dimens.u(DesignTokens.monitorGapSmallBase) }) {
-        if (this.isFirstUse()) {
-          Text($r('app.string.range_learning'))
-            .fontSize(dimens.u(DesignTokens.fsLabel))
-            .fontColor($r('app.color.text_primary'))
-            .maxLines(1)
-          Text($r('app.string.range_learning_progress', this.learnedMinutes()))
-            .fontSize(dimens.u(DesignTokens.fsMin))
-            .fontColor($r('app.color.muted'))
-            .maxLines(1)
-        } else {
-          Text(appStore.heartRateValid ? $r('app.string.extra_range_current_short', appStore.bpm) :
-            $r('app.string.pulse_no_reading'))
-            .fontSize(dimens.u(DesignTokens.fsBody))
-            .fontColor(this.stateColor())
-            .maxLines(1)
-          Text($r('app.string.range_minutes_short', this.learnedMinutes()))
-            .fontSize(dimens.u(DesignTokens.fsMin))
-            .fontColor($r('app.color.text_secondary'))
-            .maxLines(1)
-          Text($r('app.string.extra_range_learned_short'))
-            .fontSize(dimens.u(DesignTokens.fsMin))
-            .fontColor($r('app.color.muted'))
-            .maxLines(1)
+        Column({ space: dimens.u(DesignTokens.monitorGapSmallBase) }) {
+          if (this.isFirstUse()) {
+            Text($r('app.string.range_learning'))
+              .fontSize(dimens.u(DesignTokens.fsLabel))
+              .fontColor($r('app.color.text_primary'))
+              .maxLines(1)
+            Text($r('app.string.range_learning_progress', this.learnedMinutes()))
+              .fontSize(dimens.u(DesignTokens.fsMin))
+              .fontColor($r('app.color.muted'))
+              .maxLines(1)
+          } else {
+            Text(appStore.heartRateValid ? $r('app.string.extra_range_current_short', appStore.bpm) :
+              $r('app.string.pulse_no_reading'))
+              .fontSize(dimens.u(DesignTokens.fsBody))
+              .fontColor(this.stateColor())
+              .maxLines(1)
+            Text($r('app.string.range_minutes_short', this.learnedMinutes()))
+              .fontSize(dimens.u(DesignTokens.fsMin))
+              .fontColor($r('app.color.text_secondary'))
+              .maxLines(1)
+            Text($r('app.string.extra_range_learned_short'))
+              .fontSize(dimens.u(DesignTokens.fsMin))
+              .fontColor($r('app.color.muted'))
+              .maxLines(1)
+          }
         }
+        .width(dimens.cqw(76))
+        .alignItems(HorizontalAlign.Center)
       }
-      .width(dimens.cqw(76))
+      .width('100%')
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
     }
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.None)
+    .enabled(true)
+    .focusable(true)
+    .defaultFocus(true)
+    .focusOnTouch(true)
+    .id(CROWN_PAGE_IDS[2])
+    .onAppear((): void => {
+      crownNav.focusIfActive(this.getUIContext(), 2, 'onAppear rango');
+    })
   }
 
   build() {

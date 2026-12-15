@@ -1,3 +1,4 @@
+import { CROWN_ADD_CONTACT_ID, crownNav } from '../util/CrownNav';
 import { DesignTokens } from '../util/DesignTokens';
 import { dimens } from '../util/Dimens';
 import { Logger } from '../util/Logger';
@@ -201,9 +202,15 @@ export struct AddContactPage {
     .height('100%')
     .scrollBar(BarState.Off)
     .align(Alignment.Top)
+    // v1.0.3, patrón de corona indicado por Huawei. Ruta propia (NavDestination): pide foco siempre.
+    .enabled(true)
     .focusable(true)
     .defaultFocus(true)
     .focusOnTouch(true)
+    .id(CROWN_ADD_CONTACT_ID)
+    .onAppear((): void => {
+      crownNav.requestFocus(this.getUIContext(), CROWN_ADD_CONTACT_ID, 'onAppear addContact');
+    })
     .digitalCrownSensitivity(CrownSensitivity.LOW)
   }
 

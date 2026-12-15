@@ -1,4 +1,4 @@
-import { crownNav } from '../util/CrownNav';
+import { CROWN_PAGE_IDS, crownNav } from '../util/CrownNav';
 import { ExtraPageHeader } from '../components/ExtraPageHeader';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SensorCard } from '../components/SensorCard';
@@ -27,16 +27,12 @@ export struct SensorsPage {
   /** Página 1 del ArcSwiper: al salir de ella, su contenido vuelve arriba (sin animación). */
   private readonly scroller: Scroller = new Scroller();
   private unsubscribePage: () => void = (): void => {};
-  private unregisterScroller: () => void = (): void => {};
 
   aboutToDisappear(): void {
     this.unsubscribePage();
-    this.unregisterScroller();
   }
 
   aboutToAppear(): void {
-    // La corona (recibida por Index) desplaza esta lista cuando la página 1 está visible.
-    this.unregisterScroller = crownNav.registerScroller(1, this.scroller);
     this.unsubscribePage = crownNav.onPageChanged((index: number): void => {
       if (index !== 1) {
         try {
@@ -277,6 +273,15 @@ export struct SensorsPage {
     .nestedScroll({
       scrollForward: NestedScrollMode.SELF_FIRST,
       scrollBackward: NestedScrollMode.SELF_FIRST
+    })
+    // v1.0.3, patrón de corona indicado por Huawei: el desplazable enfocado gira con la corona de forma nativa.
+    .enabled(true)
+    .focusable(true)
+    .defaultFocus(true)
+    .focusOnTouch(true)
+    .id(CROWN_PAGE_IDS[1])
+    .onAppear((): void => {
+      crownNav.focusIfActive(this.getUIContext(), 1, 'onAppear sensores');
     })
   }
 

@@ -12,8 +12,11 @@ import { SensorChip } from '../components/SensorChip';
 import { SosButton } from '../components/SosButton';
 import { DEMO_VISIBLE } from '../util/AppConfig';
 import { sensorService } from '../service/SensorService';
+import { CROWN_PAGE_IDS, crownNav } from '../util/CrownNav';
 
 const TAG: string = 'MonitorPage';
+/** Página 0 del ArcSwiper. */
+const PAGE_INDEX: number = 0;
 
 // DEMO_VISIBLE vive en util/AppConfig.ets (se apaga con RELEASE_MODE).
 
@@ -22,6 +25,25 @@ export struct MonitorPage {
   @Event onOpenDemo: () => void = () => {};
   @Event onOpenContacts: () => void = () => {};
   @Local bodyHeightVp: number = dimens.u(DesignTokens.monitorUsableHeightBase);
+  /** v1.0.3: la corona desplaza este Scroll; al salir de la página vuelve arriba (sin animación). */
+  private readonly scroller: Scroller = new Scroller();
+  private unsubscribePage: () => void = (): void => {};
+
+  aboutToAppear(): void {
+    this.unsubscribePage = crownNav.onPageChanged((index: number): void => {
+      if (index !== PAGE_INDEX) {
+        try {
+          this.scroller.scrollTo({ xOffset: 0, yOffset: 0, animation: false });
+        } catch (err) {
+          // Scroll aún no montado: nada que desplazar.
+        }
+      }
+    });
+  }
+
+  aboutToDisappear(): void {
+    this.unsubscribePage();
+  }
 
   private isFirstUse(): boolean {
     return appStore.mode === 'first-use';
@@ -274,126 +296,161 @@ export struct MonitorPage {
   @Builder
   monitorBody() {
     Stack({ alignContent: Alignment.TopStart }) {
-      Column() {
-        Row({ space: dimens.u(DesignTokens.chipGapBase) }) {
-          Circle()
-            .width(dimens.u(DesignTokens.liveDotBase))
-            .height(dimens.u(DesignTokens.liveDotBase))
-            .fill(this.liveDotColor())
-          Text(this.liveLabel())
-            .fontSize(dimens.u(DesignTokens.fsMin))
-            .fontColor($r('app.color.text_primary'))
-            .fontWeight(FontWeight.Medium)
-            .maxLines(1)
-        }
-        .width(dimens.u(DesignTokens.monitorLiveRowWidthBase))
-        .height(dimens.u(DesignTokens.monitorLiveRowBase))
-        .justifyContent(FlexAlign.Center)
-        // v1.0.1: sin gesto oculto. Los datos de prueba se activan en Ajustes > Modo demostración.
+      // v1.0.3: Scroll para la corona. La primera vista ocupa exactamente el cuerpo (bodyHeightVp), así lo que
+      // se ve al abrir no cambia; debajo, el alcance real de la vigilancia, al que se llega girando la corona.
+      Scroll(this.scroller) {
+        Column() {
+          Column() {
+            Row({ space: dimens.u(DesignTokens.chipGapBase) }) {
+              Circle()
+                .width(dimens.u(DesignTokens.liveDotBase))
+                .height(dimens.u(DesignTokens.liveDotBase))
+                .fill(this.liveDotColor())
+              Text(this.liveLabel())
+                .fontSize(dimens.u(DesignTokens.fsMin))
+                .fontColor($r('app.color.text_primary'))
+                .fontWeight(FontWeight.Medium)
+                .maxLines(1)
+            }
+            .width(dimens.u(DesignTokens.monitorLiveRowWidthBase))
+            .height(dimens.u(DesignTokens.monitorLiveRowBase))
+            .justifyContent(FlexAlign.Center)
+            // v1.0.1: sin gesto oculto. Los datos de prueba se activan en Ajustes > Modo demostración.
 
-        HeartRateGauge({
-          bpm: appStore.bpm,
-          state: appStore.pulseState,
-          firstUse: !this.hasPulse(),
-          sizeBase: this.arcSizeBase()
-        })
-          .margin({ top: this.gap(DesignTokens.monitorGapSmallBase) })
+            HeartRateGauge({
+              bpm: appStore.bpm,
+              state: appStore.pulseState,
+              firstUse: !this.hasPulse(),
+              sizeBase: this.arcSizeBase()
+            })
+              .margin({ top: this.gap(DesignTokens.monitorGapSmallBase) })
 
-        Row() {
-          Row() {
-            Text(this.stateLabel())
-              .fontSize(dimens.u(DesignTokens.fsMin))
-              .fontColor(this.stateTone())
-              .maxLines(1)
+            Row() {
+              Row() {
+                Text(this.stateLabel())
+                  .fontSize(dimens.u(DesignTokens.fsMin))
+                  .fontColor(this.stateTone())
+                  .maxLines(1)
+              }
+              .layoutWeight(1)
+              .justifyContent(FlexAlign.Center)
+
+              if (DEMO_VISIBLE) {
+                this.demoBadge()
+              }
+            }
+            .width('100%')
+            .height(dimens.u(DesignTokens.monitorStatusRowBase))
+            .margin({ top: this.gap(DesignTokens.monitorGapSmallBase) })
+            .alignItems(VerticalAlign.Center)
+
+            if (this.needsPermission()) {
+              Button() {
+                Text($r('app.string.give_permission'))
+                  .fontSize(dimens.u(DesignTokens.fsLabel))
+                  .fontColor($r('app.color.text_primary'))
+                  .fontWeight(FontWeight.Bold)
+                  .maxLines(1)
+              }
+              .width(dimens.percent(DesignTokens.monitorChipsWidthPercent))
+              .height(dimens.touchMin())
+              .borderRadius(dimens.touchMin() / 2)
+              .backgroundColor($r('app.color.accion_principal'))
+              .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
+              .accessibilityText($r('app.string.give_permission_a11y'))
+              .onClick((): void => {
+                this.askPermission();
+              })
+            } else {
+              // Chips: "Ejercicio" (si está activo) o SpO2 (solo con datos de prueba), y movimiento.
+              Row({ space: dimens.u(DesignTokens.monitorChipsGapBase) }) {
+                if (appStore.settings.exerciseMode) {
+                  SensorChip({
+                    text: $r('app.string.monitor_exercise'),
+                    tone: $r('app.color.green'),
+                    accessibility: $r('app.string.exercise_desc_v101')
+                  })
+                } else if (this.spo2Available()) {
+                  SensorChip({
+                    text: this.spo2Chip(),
+                    tone: this.spo2Tone(),
+                    accessibility: this.spo2Accessibility()
+                  })
+                }
+                SensorChip({
+                  text: this.movementText(),
+                  tone: this.stateTone(),
+                  accessibility: $r('app.string.a11y_movement_chip')
+                })
+              }
+              .width(dimens.percent(DesignTokens.monitorChipsWidthPercent))
+              .height(dimens.u(DesignTokens.monitorChipRowBase))
+              .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
+              .justifyContent(appStore.settings.exerciseMode || this.spo2Available() ?
+                FlexAlign.SpaceBetween : FlexAlign.Center)
+            }
+
+            Row({ space: dimens.u(DesignTokens.monitorActionsGapBase) }) {
+              SosButton({
+                onHoldStart: (): void => {
+                  emergencyService.startSosHold();
+                },
+                onHoldCancel: (): void => {
+                  emergencyService.cancelSosHold();
+                }
+              })
+              Button() {
+                this.usersIcon()
+              }
+              .width(dimens.u(DesignTokens.contactsButtonBase))
+              .height(dimens.u(DesignTokens.contactsButtonBase))
+              .borderRadius(dimens.u(DesignTokens.contactsButtonBase / 2))
+              .backgroundColor($r('app.color.card'))
+              .border({ width: dimens.thinBorder(), color: $r('app.color.red') })
+              .accessibilityText($r('app.string.a11y_emergency_contacts'))
+              .onClick((): void => {
+                this.onOpenContacts();
+              })
+            }
+            .width(dimens.u(DesignTokens.monitorContentWidthBase))
+            .height(dimens.u(DesignTokens.monitorActionsBase))
+            .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
+            .justifyContent(FlexAlign.Center)
           }
-          .layoutWeight(1)
+          .width('100%')
+          .height(this.bodyHeightVp)
           .justifyContent(FlexAlign.Center)
 
-          if (DEMO_VISIBLE) {
-            this.demoBadge()
-          }
+          Text($r('app.string.monitoring_scope'))
+            .width(dimens.u(DesignTokens.monitorContentWidthBase))
+            .fontSize(dimens.u(DesignTokens.fsMin))
+            .fontColor($r('app.color.text_secondary'))
+            .maxLines(3)
+            .textAlign(TextAlign.Center)
+            .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
         }
         .width('100%')
-        .height(dimens.u(DesignTokens.monitorStatusRowBase))
-        .margin({ top: this.gap(DesignTokens.monitorGapSmallBase) })
-        .alignItems(VerticalAlign.Center)
-
-        if (this.needsPermission()) {
-          Button() {
-            Text($r('app.string.give_permission'))
-              .fontSize(dimens.u(DesignTokens.fsLabel))
-              .fontColor($r('app.color.text_primary'))
-              .fontWeight(FontWeight.Bold)
-              .maxLines(1)
-          }
-          .width(dimens.percent(DesignTokens.monitorChipsWidthPercent))
-          .height(dimens.touchMin())
-          .borderRadius(dimens.touchMin() / 2)
-          .backgroundColor($r('app.color.accion_principal'))
-          .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
-          .accessibilityText($r('app.string.give_permission_a11y'))
-          .onClick((): void => {
-            this.askPermission();
-          })
-        } else {
-          // Chips: "Ejercicio" (si está activo) o SpO2 (solo con datos de prueba), y movimiento.
-          Row({ space: dimens.u(DesignTokens.monitorChipsGapBase) }) {
-            if (appStore.settings.exerciseMode) {
-              SensorChip({
-                text: $r('app.string.monitor_exercise'),
-                tone: $r('app.color.green'),
-                accessibility: $r('app.string.exercise_desc_v101')
-              })
-            } else if (this.spo2Available()) {
-              SensorChip({
-                text: this.spo2Chip(),
-                tone: this.spo2Tone(),
-                accessibility: this.spo2Accessibility()
-              })
-            }
-            SensorChip({
-              text: this.movementText(),
-              tone: this.stateTone(),
-              accessibility: $r('app.string.a11y_movement_chip')
-            })
-          }
-          .width(dimens.percent(DesignTokens.monitorChipsWidthPercent))
-          .height(dimens.u(DesignTokens.monitorChipRowBase))
-          .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
-          .justifyContent(appStore.settings.exerciseMode || this.spo2Available() ?
-            FlexAlign.SpaceBetween : FlexAlign.Center)
-        }
-
-        Row({ space: dimens.u(DesignTokens.monitorActionsGapBase) }) {
-          SosButton({
-            onHoldStart: (): void => {
-              emergencyService.startSosHold();
-            },
-            onHoldCancel: (): void => {
-              emergencyService.cancelSosHold();
-            }
-          })
-          Button() {
-            this.usersIcon()
-          }
-          .width(dimens.u(DesignTokens.contactsButtonBase))
-          .height(dimens.u(DesignTokens.contactsButtonBase))
-          .borderRadius(dimens.u(DesignTokens.contactsButtonBase / 2))
-          .backgroundColor($r('app.color.card'))
-          .border({ width: dimens.thinBorder(), color: $r('app.color.red') })
-          .accessibilityText($r('app.string.a11y_emergency_contacts'))
-          .onClick((): void => {
-            this.onOpenContacts();
-          })
-        }
-        .width(dimens.u(DesignTokens.monitorContentWidthBase))
-        .height(dimens.u(DesignTokens.monitorActionsBase))
-        .margin({ top: this.gap(DesignTokens.monitorGapLargeBase) })
-        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .padding({ bottom: dimens.u(DesignTokens.scrollEndPaddingBase) })
       }
       .width('100%')
       .height('100%')
-      .justifyContent(FlexAlign.Center)
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
+      .nestedScroll({
+        scrollForward: NestedScrollMode.SELF_FIRST,
+        scrollBackward: NestedScrollMode.SELF_FIRST
+      })
+      // Patrón de corona indicado por Huawei: el desplazable enfocado gira con la corona de forma nativa.
+      .enabled(true)
+      .focusable(true)
+      .defaultFocus(true)
+      .focusOnTouch(true)
+      .id(CROWN_PAGE_IDS[PAGE_INDEX])
+      .onAppear((): void => {
+        crownNav.focusIfActive(this.getUIContext(), PAGE_INDEX, 'onAppear monitor');
+      })
 
       if (appStore.toastVisible) {
         Column() {

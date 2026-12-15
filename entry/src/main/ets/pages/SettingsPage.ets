@@ -13,7 +13,7 @@ import { SENSITIVITY_THRESHOLDS, VibrationPattern } from '../state/EmergencyMach
 import { DesignTokens } from '../util/DesignTokens';
 import { dimens } from '../util/Dimens';
 import { Logger } from '../util/Logger';
-import { crownNav } from '../util/CrownNav';
+import { CROWN_PAGE_IDS, crownNav } from '../util/CrownNav';
 
 // REGISTRAR: Index.ets -> ArcSwiper() ya contiene SettingsPage() como sexta página; no añadir nada.
 
@@ -26,11 +26,8 @@ export struct SettingsPage {
   /** Página 5 del ArcSwiper: al salir de ella, su contenido vuelve arriba (sin animación). */
   private readonly scroller: Scroller = new Scroller();
   private unsubscribePage: () => void = (): void => {};
-  private unregisterScroller: () => void = (): void => {};
 
   aboutToAppear(): void {
-    // La corona (recibida por Index) desplaza esta lista cuando la página 5 está visible.
-    this.unregisterScroller = crownNav.registerScroller(5, this.scroller);
     this.unsubscribePage = crownNav.onPageChanged((index: number): void => {
       if (index !== 5) {
         try {
@@ -50,7 +47,6 @@ export struct SettingsPage {
 
   aboutToDisappear(): void {
     this.unsubscribePage();
-    this.unregisterScroller();
     if (this.feedbackTimer !== undefined) {
       clearTimeout(this.feedbackTimer);
       this.feedbackTimer = undefined;
@@ -296,6 +292,15 @@ export struct SettingsPage {
     .nestedScroll({
       scrollForward: NestedScrollMode.SELF_FIRST,
       scrollBackward: NestedScrollMode.SELF_FIRST
+    })
+    // v1.0.3, patrón de corona indicado por Huawei: el desplazable enfocado gira con la corona de forma nativa.
+    .enabled(true)
+    .focusable(true)
+    .defaultFocus(true)
+    .focusOnTouch(true)
+    .id(CROWN_PAGE_IDS[5])
+    .onAppear((): void => {
+      crownNav.focusIfActive(this.getUIContext(), 5, 'onAppear ajustes');
     })
   }
 
