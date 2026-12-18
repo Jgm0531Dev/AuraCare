@@ -1,11 +1,11 @@
-AuraCare — v1.0.1
+AuraCare — v1.0.3
 =================
 
 Aplicación para reloj Huawei (HarmonyOS NEXT, ArkTS, SDK 6.1.1(24)) que vigila el pulso y el
 movimiento mientras la app está abierta y ofrece un flujo de alerta real en el reloj.
 
 Código: https://github.com/Jgm0531Dev/AuraCare
-Versión publicada: 1.0.1 (versionCode 1000001), etiqueta Git v1.0.1.
+Versión actual: 1.0.3 (versionCode 1000003). Última etiqueta Git: v1.0.1.
 
 QUÉ HACE
 --------
@@ -20,8 +20,8 @@ QUÉ HACE
 - Ubicación opcional: se muestra solo en la pantalla del reloj durante la alerta.
 - Contactos y ajustes se guardan en el propio reloj. La alerta en curso se recupera si la app se
   cierra.
-- La corona del reloj desplaza las listas; el cambio de pantalla se hace con el dedo o el
-  indicador de puntos.
+- La corona del reloj desplaza el contenido de cada pantalla (también Monitor y el alta de
+  contactos) y nunca cambia de pantalla; eso se hace con el dedo o el indicador de puntos.
 
 QUÉ NO HACE
 -----------
@@ -37,6 +37,7 @@ TECNOLOGÍA
 ArkTS y ArkUI (ArcSwiper, Navigation, List), APIs del sistema mediante @kit.* (SensorServiceKit,
 AbilityKit, ArkData, PerformanceAnalysisKit, etc.), estado reactivo con @ObservedV2/@Trace y
 lógica de dominio en TypeScript puro, fácil de probar: máquina de estados de emergencia, motor
-de anomalías, modelo de rango, clasificador de movimiento y recuperación de alerta.
+de anomalías, modelo de rango, clasificador de movimiento, recuperación de alerta y gestos
+de corona. 65 pruebas unitarias, 0 fallos.
 
 Más detalle en PROJECT.txt (arquitectura y privacidad) y BUILD.txt (compilación y pruebas).
